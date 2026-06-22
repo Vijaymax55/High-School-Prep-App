@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+
+{% block title %}Assessment Generation{% endblock %}
+{% block page_title %}Assessment Generation{% endblock %}
+
+{% block content %}
+<section>
+    <h2>Generate Assessment Paper</h2>
+
+    <div class="form-row">
+        <div class="form-group">
+            <label for="class-select">Class</label>
+            <select id="class-select">
+                <option value="" disabled selected>Select Class</option>
+                <option value="Class 8">Class 8</option>
+                <option value="Class 9">Class 9</option>
+                <option value="Class 10">Class 10</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="subject-select">Subject</label>
+            <select id="subject-select" disabled>
+                <option value="" disabled selected>Select Subject</option>
+                <option value="Physics">Physics</option>
+                <option value="Chemistry">Chemistry</option>
+                <option value="Biology">Biology</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="form-row">
+        <div class="form-group">
+            <label for="chapter-select">Chapter</label>
+            <select id="chapter-select" disabled>
+                <option value="" disabled selected>Select Chapter</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="topic-select">Topic</label>
+            <select id="topic-select" disabled>
+                <option value="" disabled selected>Select Topic</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label for="custom-topic">Or enter a custom topic</label>
+        <input type="text" id="custom-topic" placeholder="Type your own topic here…">
+    </div>
+
+    <div class="btn-row">
+        <button id="generate-assessment-btn" onclick="generateAssessment()" disabled>
+            📝 Generate Assessment
+        </button>
+    </div>
+</section>
+
+<!-- Results -->
+<section id="output-section" class="hidden">
+    <h2>Generated Assessment Paper</h2>
+
+    <div id="loading-assess" class="loading-box hidden">
+        <div class="spin"></div>
+        Generating questions — this may take a moment…
+    </div>
+
+    <div class="paper-meta hidden" id="paper-meta">
+        <span class="meta-chip">📄 Paper #<span id="paper-id-display"></span></span>
+        <span class="meta-chip">🎓 <span id="meta-class"></span></span>
+        <span class="meta-chip">📚 <span id="meta-subject"></span></span>
+        <span class="meta-chip">📖 <span id="meta-chapter"></span></span>
+        <span class="meta-chip">🔍 <span id="meta-topic"></span></span>
+    </div>
+
+    <div id="assessment-output"></div>
+
+    <div class="btn-row hidden" id="download-row">
+        <button class="btn-secondary" id="download-questions-pdf">⬇️ Download Question Paper (PDF)</button>
+        <button class="btn-secondary" id="download-answers-pdf">⬇️ Download Answer Key (PDF)</button>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    let paperId = null;
+
+    async function generateAssessment() {
+        const className  = document.getElementById('class-select').value;
+        const subject    = document.getElementById('subject-select').value;
+        const chapter    = document.getElementById('chapter-select').value;
+        const topic      = document.getElementById('topic-select').value;
+        const custom     = document.getElementById('custom-topic').value.trim();
+        const finalTopic = custom || topic;
+
+        if (!className || !subject || !chapter || !finalTopic) {
+            alert('Please fill out all fields.');
+            return;
+        }
+
+        const outSection  = document.getElementById('output-section');
+        const loadingBox  = document.getElementById('loading-assess');
+        const outputDiv   = document.getElementById('assessment-output');
+        const paperMeta   = document.getElementById('paper-meta');
+        const downloadRow = document.getElementById('download-row');
+
+        outSection.classList.remove('hidden');
+        loadingBox.classList.remove('hidden');
+        outputDiv.innerHTML = '';
+        paperMeta.classList.add('hidden');
+        downloadRow.classList.add('hidden');
+
+        document.getElementById('meta-class').textContent   = className;
+        document.getElementById('meta-subject').textContent = subject;
+        document.getElementById('meta-chapter').textContent = chapter;
+        document.getElementById('meta-topic').textContent   = finalTopic;
+
+        outSection.scrollIntoView({ behavior: 'smooth' });
+
+        try {
+            const res  = await fetch('/api/generate_assessment', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ class_name: className, subject, chapter, topic: finalTopic })
+            });
+            const data = await res.json();
+            loadingBox.classList.add('hidden');
+
+            if (data.questions) {
+                paperId = data.paper_id;
+                document.getElementById('paper-id-display').textContent = paperId;
+                paperMeta.classList.remove('hidden');
+                outputDiv.innerHTML = formatQuestions(data.questions);
+                downloadRow.classList.remove('hidden');
+            } else {
+                outputDiv.innerHTML = `<p style="color:var(--danger)">Error: ${data.error}</p>`;
+            }
+        } catch (e) {
+            loadingBox.classList.add('hidden');
+            outputDiv.innerHTML = '<p style="color:var(--danger)">Error generating assessment. Please try again.</p>';
+        }
+    }
+
+    function formatQuestions(questions) {
+        let html = '';
+
+        html += '<div class="q-section-label mcq">● Multiple Choice Questions</div>';
+        questions.mcqs.forEach((q, i) => {
+            html += `
+            <div class="question-item">
+                <div class="q-num">${i + 1}</div>
+                <div class="q-body">
+                    <div class="q-text">${q.question}</div>
+                    <div class="q-options">
+                        ${q.options.map((opt, j) => `<div class="q-opt">${String.fromCharCode(65 + j)}) ${opt}</div>`).join('')}
+                    </div>
+                </div>
+            </div>`;
+        });
+
+        html += '<div class="q-section-label fill" style="margin-top:20px">● Fill in the Blanks</div>';
+        questions.fill_in_the_blanks.forEach((q, i) => {
+            html += `
+            <div class="question-item">
+                <div class="q-num">${i + 1}</div>
+                <div class="q-body">
+                    <div class="q-text">${q.question} <span style="color:var(--text-muted)">____________</span></div>
+                </div>
+            </div>`;
+        });
+
+        html += '<div class="q-section-label short" style="margin-top:20px">● Short Answer Questions</div>';
+        questions.short_questions.forEach((q, i) => {
+            html += `
+            <div class="question-item">
+                <div class="q-num">${i + 1}</div>
+                <div class="q-body">
+                    <div class="q-text">${q.question}</div>
+                    <div style="margin-top:8px;border-top:1px dashed var(--border);padding-top:8px;color:var(--text-muted);font-size:0.8rem">
+                        Ans: ___________________________________________________________________
+                    </div>
+                </div>
+            </div>`;
+        });
+
+        return html;
+    }
+
+    document.getElementById('download-questions-pdf').addEventListener('click', () => {
+        if (paperId) window.location.href = `/api/download_questions_pdf/${paperId}`;
+        else alert('Please generate an assessment first.');
+    });
+
+    document.getElementById('download-answers-pdf').addEventListener('click', () => {
+        if (paperId) window.location.href = `/api/download_answers_pdf/${paperId}`;
+        else alert('Please generate an assessment first.');
+    });
+
+    // Dropdown cascade
+    document.getElementById('class-select').addEventListener('change', function () {
+        document.getElementById('subject-select').disabled = false;
+    });
+
+    document.getElementById('subject-select').addEventListener('change', function () {
+        const chapters = {
+            Physics:   ["Newton's Laws of Motion", "Reflection of Light", "Gravitation"],
+            Chemistry: ["Periodic Table", "Chemical Reactions", "Acids and Bases"],
+            Biology:   ["Cell Structure", "Photosynthesis", "Human Digestive System"]
+        };
+        const sel = document.getElementById('chapter-select');
+        sel.disabled = false;
+        sel.innerHTML = '<option value="" disabled selected>Select Chapter</option>';
+        (chapters[this.value] || []).forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = opt.textContent = c;
+            sel.appendChild(opt);
+        });
+    });
+
+    document.getElementById('chapter-select').addEventListener('change', function () {
+        const topics = {
+            "Newton's Laws of Motion": ["First Law", "Second Law", "Third Law"],
+            "Periodic Table":               ["Groups and Periods", "Trends", "Metals and Non-Metals"],
+            "Cell Structure":               ["Organelles", "Prokaryotes vs Eukaryotes", "Cell Membrane"]
+        };
+        const sel = document.getElementById('topic-select');
+        sel.disabled = false;
+        sel.innerHTML = '<option value="" disabled selected>Select Topic</option>';
+        (topics[this.value] || []).forEach(t => {
+            const opt = document.createElement('option');
+            opt.value = opt.textContent = t;
+            sel.appendChild(opt);
+        });
+    });
+
+    document.getElementById('topic-select').addEventListener('change', function () {
+        document.getElementById('custom-topic').disabled = !!this.value;
+        document.getElementById('generate-assessment-btn').disabled = false;
+    });
+
+    document.getElementById('custom-topic').addEventListener('input', function () {
+        document.getElementById('topic-select').disabled = !!this.value.trim();
+        document.getElementById('generate-assessment-btn').disabled =
+            !this.value.trim() && !document.getElementById('topic-select').value;
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}Home{% endblock %}
+{% block page_title %}AI-Assisted Personalized Learning{% endblock %}
+
+{% block content %}
+<!-- Hero -->
+<div class="hero">
+    <h2>AI-Powered Learning for High School Students</h2>
+    <p>Personalised NCERT-based summaries, AI-generated assessments, and instant evaluation — built for Classes 8, 9 &amp; 10.</p>
+    <div class="hero-stats">
+        <div class="hero-stat"><div class="num">3</div><div class="lbl">Subjects</div></div>
+        <div class="hero-stat"><div class="num">8–10</div><div class="lbl">Classes</div></div>
+        <div class="hero-stat"><div class="num">24/7</div><div class="lbl">Available</div></div>
+        <div class="hero-stat"><div class="num">100%</div><div class="lbl">NCERT</div></div>
+    </div>
+</div>
+
+<!-- Feature Cards -->
+<div class="features-grid">
+    <a class="feat-card" href="{{ url_for('summary', topic_id=1) }}">
+        <div class="feat-icon">📖</div>
+        <h3>Summarize &amp; Chat</h3>
+        <p>AI-generated chapter summaries with an interactive chatbot for instant clarification.</p>
+    </a>
+    <a class="feat-card" href="{{ url_for('assessments', topic_id=1) }}">
+        <div class="feat-icon">📝</div>
+        <h3>Assessment Generation</h3>
+        <p>Generate MCQs, fill-in-the-blanks, and short-answer question papers on any topic.</p>
+    </a>
+    <a class="feat-card" href="{{ url_for('submit', assessment_id=1) }}">
+        <div class="feat-icon">✅</div>
+        <h3>Assessment Evaluation</h3>
+        <p>Upload handwritten answer sheets and get detailed AI-powered feedback instantly.</p>
+    </a>
+    <a class="feat-card" href="{{ url_for('evaluate', submission_id=1) }}">
+        <div class="feat-icon">ℹ️</div>
+        <h3>About the Platform</h3>
+        <p>Learn about the developer and the mission behind this AI-driven learning platform.</p>
+    </a>
+</div>
+
+<!-- Challenge & Solution -->
+<div class="info-grid">
+    <section>
+        <h2>The Challenge</h2>
+        <ul>
+            <li><strong>High student-to-teacher ratio</strong> — individual attention is often impossible.</li>
+            <li><strong>Teachers unavailable 24/7</strong> — students are left with unanswered questions.</li>
+            <li><strong>Online distractions</strong> — internet browsing often leads to irrelevant content.</li>
+            <li><strong>No personalised learning</strong> — traditional methods don't adapt to each student.</li>
+        </ul>
+        <div style="margin-top:16px">
+            <img src="{{ url_for('static', filename='images/education-challenge.jpg') }}" alt="Education Challenge"
+                 style="border-radius:10px; max-height:200px; width:100%; object-fit:cover;">
+        </div>
+    </section>
+
+    <section>
+        <h2>The Solution</h2>
+        <ul>
+            <li><strong>Personalised AI learning</strong> — adapts to each student's pace and style.</li>
+            <li><strong>Available round the clock</strong> — learn, revise, and seek help any time.</li>
+            <li><strong>Safe &amp; focused environment</strong> — no distractions, just pure learning.</li>
+            <li><strong>Track your performance</strong> — identify strengths and areas to improve.</li>
+        </ul>
+        <div style="margin-top:16px">
+            <img src="{{ url_for('static', filename='images/ai-education.jpg') }}" alt="AI in Education"
+                 style="border-radius:10px; max-height:200px; width:100%; object-fit:cover;">
+        </div>
+    </section>
+</div>
+
+<!-- Why Choose Us -->
+<section>
+    <h2>Why AI-Assisted Learning?</h2>
+    <p>In a world full of distractions, our platform provides a <strong>robust framework for AI in education</strong>. By leveraging cutting-edge technology, we help students:</p>
+    <ul>
+        <li>Take full control of their own learning journey at any time.</li>
+        <li>Access a safe, distraction-free environment built for focus and growth.</li>
+        <li>Bridge the gap between traditional classroom education and modern AI tools.</li>
+    </ul>
+</section>
+{% endblock %}

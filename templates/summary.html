@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+
+{% block title %}Summarize &amp; Chat{% endblock %}
+{% block page_title %}Summarize &amp; Chat{% endblock %}
+
+{% block content %}
+<section>
+    <h2>Generate Chapter Summary</h2>
+
+    <div class="form-row">
+        <div class="form-group">
+            <label for="class-select">Class</label>
+            <select id="class-select">
+                <option value="" disabled selected>Select Class</option>
+                <option value="Class 8">Class 8</option>
+                <option value="Class 9">Class 9</option>
+                <option value="Class 10">Class 10</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="subject-select">Subject</label>
+            <select id="subject-select" disabled>
+                <option value="" disabled selected>Select Subject</option>
+                <option value="Physics">Physics</option>
+                <option value="Chemistry">Chemistry</option>
+                <option value="Biology">Biology</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="form-row">
+        <div class="form-group">
+            <label for="chapter-select">Chapter</label>
+            <select id="chapter-select" disabled>
+                <option value="" disabled selected>Select Chapter</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="topic-select">Topic</label>
+            <select id="topic-select" disabled>
+                <option value="" disabled selected>Select Topic</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label for="custom-topic">Or enter a custom topic</label>
+        <input type="text" id="custom-topic" placeholder="Type your own topic here…" disabled>
+    </div>
+
+    <div class="btn-row">
+        <button id="generate-summary-btn" onclick="generateSummary()" disabled>
+            ✨ Generate Summary
+        </button>
+    </div>
+</section>
+
+<!-- Summary Output -->
+<section id="output-section" class="hidden">
+    <h2>Generated Summary</h2>
+    <div id="loading-summary" class="loading-box hidden">
+        <div class="spin"></div>
+        Generating your summary — please wait…
+    </div>
+    <div id="summary-output" class="summary-output"></div>
+    <div class="btn-row mt-4">
+        <button id="chatbot-button" class="hidden" onclick="startChatbot()">💬 Ask Questions</button>
+    </div>
+</section>
+
+<!-- Chatbot -->
+<section id="chatbot-section" class="hidden">
+    <h2>AI Chatbot</h2>
+    <div class="chat-wrapper">
+        <div class="chat-messages" id="chat-box"></div>
+        <div class="chat-input-row">
+            <textarea id="chat-input" placeholder="Ask a question about this topic…" rows="1"
+                onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendQuestion();}"></textarea>
+            <button onclick="sendQuestion()" style="min-width:80px; flex-shrink:0;">Send</button>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    let chapterContext = "";
+
+    async function generateSummary() {
+        const className = document.getElementById('class-select').value;
+        const subject   = document.getElementById('subject-select').value;
+        const chapter   = document.getElementById('chapter-select').value;
+        const topic     = document.getElementById('topic-select').value;
+        const custom    = document.getElementById('custom-topic').value.trim();
+
+        if (!className || !subject || !chapter || (!topic && !custom)) {
+            alert('Please complete all fields.');
+            return;
+        }
+
+        const outSection = document.getElementById('output-section');
+        const loadingBox = document.getElementById('loading-summary');
+        const outputDiv  = document.getElementById('summary-output');
+        const chatBtn    = document.getElementById('chatbot-button');
+
+        outSection.classList.remove('hidden');
+        loadingBox.classList.remove('hidden');
+        outputDiv.innerHTML = '';
+        chatBtn.classList.add('hidden');
+
+        try {
+            const res  = await fetch('/api/summarize', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ class_name: className, subject, chapter, topic: topic || custom })
+            });
+            const data = await res.json();
+            loadingBox.classList.add('hidden');
+
+            if (data.summary) {
+                outputDiv.innerHTML = data.summary;
+                chatBtn.classList.remove('hidden');
+                chapterContext = `${className}, ${subject}, ${chapter}, ${topic || custom}`;
+                outSection.scrollIntoView({ behavior: 'smooth' });
+            } else {
+                outputDiv.innerHTML = `<p style="color:var(--danger)">Error: ${data.error}</p>`;
+            }
+        } catch (e) {
+            loadingBox.classList.add('hidden');
+            outputDiv.innerHTML = '<p style="color:var(--danger)">Failed to connect to the server.</p>';
+        }
+    }
+
+    function startChatbot() {
+        const sec = document.getElementById('chatbot-section');
+        sec.classList.remove('hidden');
+        sec.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    async function sendQuestion() {
+        const input = document.getElementById('chat-input');
+        const q = input.value.trim();
+        if (!q) return;
+
+        appendMsg('user', q);
+        input.value = '';
+
+        try {
+            const res  = await fetch('/api/chatbot', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ query: q, chapter_context: chapterContext })
+            });
+            const data = await res.json();
+            appendMsg('bot', data.response || 'Sorry, no response received.');
+        } catch (e) {
+            appendMsg('bot', 'Failed to connect to the server.');
+        }
+    }
+
+    function appendMsg(role, text) {
+        const box = document.getElementById('chat-box');
+        const div = document.createElement('div');
+        div.className = `msg ${role}`;
+        div.innerHTML = `
+            <div class="msg-label">${role === 'user' ? 'You' : '🤖 AI Tutor'}</div>
+            <div class="msg-bubble">${text}</div>`;
+        box.appendChild(div);
+        box.scrollTop = box.scrollHeight;
+    }
+
+    // Dropdown cascade
+    document.getElementById('class-select').addEventListener('change', function () {
+        document.getElementById('subject-select').disabled = false;
+    });
+
+    document.getElementById('subject-select').addEventListener('change', function () {
+        const chapters = {
+            Physics:   ["Newton’s Laws of Motion", "Reflection of Light", "Gravitation"],
+            Chemistry: ["Periodic Table", "Chemical Reactions", "Acids and Bases"],
+            Biology:   ["Cell Structure", "Photosynthesis", "Human Digestive System"]
+        };
+        const sel = document.getElementById('chapter-select');
+        sel.disabled = false;
+        sel.innerHTML = '<option value="" disabled selected>Select Chapter</option>';
+        (chapters[this.value] || []).forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = opt.textContent = c;
+            sel.appendChild(opt);
+        });
+    });
+
+    document.getElementById('chapter-select').addEventListener('change', function () {
+        const topics = {
+            "Newton’s Laws of Motion": ["First Law", "Second Law", "Third Law"],
+            "Periodic Table":               ["Groups and Periods", "Trends", "Metals and Non-Metals"],
+            "Cell Structure":               ["Organelles", "Prokaryotes vs Eukaryotes", "Cell Membrane"]
+        };
+        const sel = document.getElementById('topic-select');
+        sel.disabled = false;
+        sel.innerHTML = '<option value="" disabled selected>Select Topic</option>';
+        (topics[this.value] || []).forEach(t => {
+            const opt = document.createElement('option');
+            opt.value = opt.textContent = t;
+            sel.appendChild(opt);
+        });
+        document.getElementById('custom-topic').disabled = false;
+    });
+
+    document.getElementById('topic-select').addEventListener('change', function () {
+        document.getElementById('generate-summary-btn').disabled = false;
+    });
+
+    document.getElementById('custom-topic').addEventListener('input', function () {
+        document.getElementById('generate-summary-btn').disabled = !this.value.trim();
+    });
+</script>
+{% endblock %}

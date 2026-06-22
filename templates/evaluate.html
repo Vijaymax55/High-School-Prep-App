@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+
+{% block title %}Assessment Evaluation{% endblock %}
+{% block page_title %}Assessment Evaluation{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<section>
+    <h2>Upload Your Answer Sheets</h2>
+    <p class="text-muted" style="margin-bottom:20px">
+        Upload all 3 pages of your handwritten answer sheet (JPG or PNG) along with the Paper ID
+        to receive instant AI-powered evaluation and feedback.
+    </p>
+
+    <div class="form-group">
+        <label for="paper-id">Paper ID</label>
+        <input type="text" id="paper-id" placeholder="e.g. 12" style="max-width:200px">
+    </div>
+
+    <label style="margin-bottom:10px;display:block">Answer Sheet Pages</label>
+    <div class="upload-grid">
+        <div class="upload-card" id="card1">
+            <input type="file" id="image1" name="images" accept=".jpg,.jpeg,.png"
+                   onchange="previewFile('image1','preview1','card1')">
+            <div class="upload-icon">📄</div>
+            <p style="font-size:.85rem;color:var(--text-muted);margin:0">Click to upload Page 1</p>
+            <img id="preview1" class="upload-preview hidden" alt="Page 1 preview">
+        </div>
+        <div class="upload-card" id="card2">
+            <input type="file" id="image2" name="images" accept=".jpg,.jpeg,.png"
+                   onchange="previewFile('image2','preview2','card2')">
+            <div class="upload-icon">📄</div>
+            <p style="font-size:.85rem;color:var(--text-muted);margin:0">Click to upload Page 2</p>
+            <img id="preview2" class="upload-preview hidden" alt="Page 2 preview">
+        </div>
+        <div class="upload-card" id="card3">
+            <input type="file" id="image3" name="images" accept=".jpg,.jpeg,.png"
+                   onchange="previewFile('image3','preview3','card3')">
+            <div class="upload-icon">📄</div>
+            <p style="font-size:.85rem;color:var(--text-muted);margin:0">Click to upload Page 3</p>
+            <img id="preview3" class="upload-preview hidden" alt="Page 3 preview">
+        </div>
+    </div>
+
+    <div class="btn-row mt-4">
+        <button id="submit-btn" onclick="evaluateAssessment()">🔍 Submit for Evaluation</button>
+    </div>
+</section>
+
+<!-- Results -->
+<section id="evaluation-results" class="hidden">
+    <h2>Evaluation Report</h2>
+
+    <div id="loading-eval" class="loading-box hidden">
+        <div class="spin"></div>
+        Evaluating your answers with AI — this may take a minute…
+    </div>
+
+    <div id="score-display" class="score-card hidden">
+        <div class="score-big" id="score-value"></div>
+        <div class="score-caption">Total Score (out of 20)</div>
+    </div>
+
+    <div class="results-wrapper">
+        <div id="evaluation-output"></div>
+    </div>
+
+    <div class="btn-row mt-4">
+        <button id="download-report-btn" class="btn-secondary hidden" onclick="downloadPDF()">
+            ⬇️ Download Evaluation Report (PDF)
+        </button>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    function previewFile(inputId, previewId, cardId) {
+        const file    = document.getElementById(inputId).files[0];
+        const preview = document.getElementById(previewId);
+        const card    = document.getElementById(cardId);
+        if (file) {
+            preview.src = URL.createObjectURL(file);
+            preview.classList.remove('hidden');
+            card.classList.add('filled');
+        }
+    }
+
+    async function evaluateAssessment() {
+        const paperId = document.getElementById('paper-id').value.trim();
+        const f1      = document.getElementById('image1').files[0];
+        const f2      = document.getElementById('image2').files[0];
+        const f3      = document.getElementById('image3').files[0];
+
+        if (!paperId)       { alert('Please enter the Paper ID.'); return; }
+        if (!f1 || !f2 || !f3) { alert('Please upload all three pages.'); return; }
+
+        const resultSection = document.getElementById('evaluation-results');
+        const loadingBox    = document.getElementById('loading-eval');
+        const outputDiv     = document.getElementById('evaluation-output');
+        const scoreCard     = document.getElementById('score-display');
+        const dlBtn         = document.getElementById('download-report-btn');
+
+        resultSection.classList.remove('hidden');
+        loadingBox.classList.remove('hidden');
+        outputDiv.innerHTML = '';
+        scoreCard.classList.add('hidden');
+        dlBtn.classList.add('hidden');
+
+        resultSection.scrollIntoView({ behavior: 'smooth' });
+
+        const formData = new FormData();
+        formData.append('paper_id', paperId);
+        formData.append('images', f1);
+        formData.append('images', f2);
+        formData.append('images', f3);
+
+        try {
+            const res  = await fetch('/api/evaluate_assessment', { method: 'POST', body: formData });
+            const data = await res.json();
+            loadingBox.classList.add('hidden');
+
+            if (!res.ok) throw new Error(data.error || 'Evaluation failed.');
+
+            document.getElementById('score-value').textContent = `${data.total_score} / 20`;
+            scoreCard.classList.remove('hidden');
+
+            const rows = data.evaluation_results.map(r => `
+                <tr>
+                    <td>${r.serial_number}</td>
+                    <td>${r.question}</td>
+                    <td>${r.student_answer}</td>
+                    <td>${r.correct_answer}</td>
+                    <td style="max-width:220px">${r.feedback || '—'}</td>
+                    <td><span class="badge ${r.is_correct ? 'badge-ok' : 'badge-bad'}">${r.score}</span></td>
+                </tr>`).join('');
+
+            outputDiv.innerHTML = `
+                <table class="eval-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Question</th>
+                            <th>Your Answer</th>
+                            <th>Correct Answer</th>
+                            <th>Feedback</th>
+                            <th>Score</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>`;
+
+            dlBtn.classList.remove('hidden');
+        } catch (e) {
+            loadingBox.classList.add('hidden');
+            outputDiv.innerHTML = `<p style="color:var(--danger)">Error: ${e.message}</p>`;
+        }
+    }
+
+    function downloadPDF() {
+        const { jsPDF } = window.jspdf;
+        html2canvas(document.getElementById('evaluation-results'), { scale: 2, useCORS: true })
+            .then(canvas => {
+                const doc  = new jsPDF('p', 'mm', 'a4');
+                const imgW = 210;
+                const imgH = canvas.height * imgW / canvas.width;
+                doc.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, imgW, imgH);
+                doc.save('evaluation_report.pdf');
+            })
+            .catch(err => {
+                console.error(err);
+                alert('Failed to generate PDF. Please try again.');
+            });
+    }
+</script>
+{% endblock %}
